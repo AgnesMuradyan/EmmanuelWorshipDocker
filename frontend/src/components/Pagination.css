@@ -97,14 +97,6 @@
 }
 
 
-@media (max-width: 360px) {
-  .pg-root > .pg-btn:first-of-type,
-  .pg-root > .pg-btn:last-of-type {
-    display: none;
-  }
-}
-
-
 @media (prefers-reduced-motion: reduce) {
   .pg-btn, .pg-num, .pg-ellipsis-btn {
     transition: none;

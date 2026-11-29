@@ -7,6 +7,7 @@ import PlanDetail from './components/PlanDetail';
 import SongSelection from './components/SongSelection';
 import CreateSlide from './components/CreateSlide';
 import CreatePlan from './components/CreatePlan';
+import './App.css';
 
 const App = () => (
   <Router>

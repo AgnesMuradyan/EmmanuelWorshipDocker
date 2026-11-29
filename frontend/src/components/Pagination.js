@@ -155,12 +155,6 @@ export default function Pagination({
       onKeyDown={onKeyDown}
     >
       <ArrowBtn
-        label="«"
-        onClick={() => goTo(1)}
-        disabled={currentPage === 1}
-        aria="Առաջին էջ"
-      />
-      <ArrowBtn
         label="‹"
         onClick={() => goTo(currentPage - 1)}
         disabled={currentPage === 1}
@@ -185,12 +179,6 @@ export default function Pagination({
         onClick={() => goTo(currentPage + 1)}
         disabled={currentPage === totalPages}
         aria="Հաջորդ էջ"
-      />
-      <ArrowBtn
-        label="»"
-        onClick={() => goTo(totalPages)}
-        disabled={currentPage === totalPages}
-        aria="Վերջին էջ"
       />
 
       {showTotal && (

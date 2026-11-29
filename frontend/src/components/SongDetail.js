@@ -105,7 +105,7 @@ ${song.structure ? `\n\nStructure:\n${song.structure}` : ''}
           </div>
           <div className={`nav-links ${menuOpen ? 'active' : ''}`}>
             <Link to="/plans" className="nav-link" onClick={toggleMenu}>Ծրագրեր</Link>
-            <Link to="/songs" className="nav-link" onClick={toggleMenu}>Երգեր</Link>
+            <Link to="/songs" className="nav-link nav-link-current" aria-current="page" onClick={toggleMenu}>Երգեր</Link>
             <Link to="/create-slide" className="nav-link" onClick={toggleMenu}>Ստեղծել սլայդ</Link>
           </div>
         </nav>

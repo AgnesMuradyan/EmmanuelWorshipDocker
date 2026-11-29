@@ -85,7 +85,7 @@ const CreatePlan = () => {
           &#9776;
         </div>
         <div className={`nav-links ${menuOpen ? 'active' : ''}`}>
-          <Link to="/plans" className="nav-link">
+          <Link to="/plans" className="nav-link nav-link-current" aria-current="page">
             Ծրագրեր
           </Link>
           <Link to="/songs" className="nav-link">
