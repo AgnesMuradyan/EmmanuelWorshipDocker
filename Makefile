@@ -1,5 +1,5 @@
 
-.PHONY: help install-backend-dev install-frontend sync-backend test test-backend test-frontend lint lint-backend lint-frontend lint-fix lock-backend service-up service-down
+.PHONY: help install-backend-dev install-frontend sync-backend start-frontend start-backend test test-backend test-frontend lint lint-backend lint-frontend lint-fix lock-backend service-up service-down
 
 BACKEND_ENV = SECRET_KEY=test DEBUG=True ALLOWED_HOSTS=testserver,localhost,127.0.0.1 DATABASE_URL=sqlite:///test.sqlite3 CORS_ALLOWED_ORIGINS_DEPLOY=http://localhost:3000 CORS_ALLOWED_WHITELIST_DEPLOY=http://localhost:3000 CSRF_TRUSTED_ORIGINS_DEPLOY=http://localhost:3000
 
@@ -7,6 +7,8 @@ help:
 	@echo "Available commands:"
 	@echo "  make install-backend-dev  Sync backend runtime and dev dependencies with uv"
 	@echo "  make install-frontend     Install frontend dependencies"
+	@echo "  make start-backend        Start the backend and database with Docker"
+	@echo "  make start-frontend       Start the React development server"
 	@echo "  make test                 Run backend and frontend tests"
 	@echo "  make lint                 Run backend and frontend linters"
 	@echo "  make lock-backend         Update backend uv.lock"
@@ -23,6 +25,11 @@ lock-backend:
 
 install-frontend:
 	cd frontend && npm install
+
+start-frontend:
+	cd frontend && npm start
+
+start-backend: service-up
 
 test: test-backend test-frontend
 
@@ -44,7 +51,7 @@ lint-frontend:
 	cd frontend && npm run lint
 
 service-up:
-	docker compose up --build
+	docker compose --project-directory . -f backend/docker-compose.yml up --build
 
 service-down:
-	docker compose down
+	docker compose --project-directory . -f backend/docker-compose.yml down

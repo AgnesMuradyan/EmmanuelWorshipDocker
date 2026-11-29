@@ -77,7 +77,7 @@ export default function CreateSlide() {
           <div className={`nav-links ${menuOpen ? 'active' : ''}`}>
             <Link to="/plans" className="nav-link" onClick={() => setMenuOpen(false)}>Ծրագրեր</Link>
             <Link to="/songs" className="nav-link" onClick={() => setMenuOpen(false)}>Երգեր</Link>
-            <Link to="/create-slide" className="nav-link nav-link-primary" onClick={() => setMenuOpen(false)}>Ստեղծել սլայդ</Link>
+            <Link to="/create-slide" className="nav-link nav-link-primary nav-link-current" aria-current="page" onClick={() => setMenuOpen(false)}>Ստեղծել սլայդ</Link>
           </div>
         </nav>
 
