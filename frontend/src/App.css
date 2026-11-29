@@ -715,7 +715,20 @@ body {
 }
 
 @media (max-width: 780px) {
-  .navbar { flex-wrap: wrap; min-height: 68px; padding: 8px; border-radius: 18px; }
+  .song-list-container.glass, .plan-list-container.glass, .plan-detail-container.glass,
+  .song-detail-container.glass, .create-plan {
+    overflow: visible;
+  }
+  .navbar {
+    position: sticky;
+    z-index: 1000;
+    overflow: visible;
+    isolation: isolate;
+    flex-wrap: wrap;
+    min-height: 68px;
+    padding: 8px;
+    border-radius: 18px;
+  }
   .navbar-brand { padding-right: 15px; }
   .navbar-brand::after { right: -10px; }
   .menu-icon { display: inline-flex; margin-left: auto; }
@@ -724,7 +737,7 @@ body {
     top: calc(100% + 8px);
     right: 0;
     left: 0;
-    z-index: 99;
+    z-index: 1001;
     display: none;
     flex-direction: column;
     gap: 5px;
@@ -734,9 +747,18 @@ body {
     background: rgba(9, 18, 34, .98);
     box-shadow: 0 20px 40px rgba(0, 0, 0, .38);
     backdrop-filter: blur(18px);
+    pointer-events: auto;
   }
   .navbar .nav-links.active { display: flex; animation: navDrop .2s ease both; }
-  .navbar .nav-link { width: 100%; justify-content: flex-start; padding: 11px 13px; }
+  .navbar .nav-link {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-height: 46px;
+    justify-content: flex-start;
+    padding: 11px 13px;
+    pointer-events: auto;
+  }
 }
 @keyframes navDrop { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
