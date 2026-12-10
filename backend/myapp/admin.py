@@ -2,11 +2,10 @@ from django import forms
 from django.contrib import admin
 from django.db import transaction, connections
 
-from .models import Album, Song, Instrument, Musician, MusicianInstrument, Singer, Plan, PlanSong, PlanLeadSinger
+from .models import Album, Song, SongChord, Instrument, Musician, MusicianInstrument, Singer, Plan, PlanSong, PlanLeadSinger
 
 
 class SongAdminForm(forms.ModelForm):
-    chords_file = forms.FileField(required=False, help_text="Upload a PDF file for the chords.")
     powerpoint_file = forms.FileField(required=False, help_text="Upload a PowerPoint file.")
 
     class Meta:
@@ -15,9 +14,6 @@ class SongAdminForm(forms.ModelForm):
 
     def save(self, commit=True):
         instance = super().save(commit=False)
-        chords_file = self.cleaned_data.get('chords_file')
-        if chords_file:
-            instance.chords = chords_file.read()
         powerpoint_file = self.cleaned_data.get('powerpoint_file')
         if powerpoint_file:
             instance.powerpoint = powerpoint_file.read()
@@ -26,13 +22,55 @@ class SongAdminForm(forms.ModelForm):
         return instance
 
 
+class SongChordInlineForm(forms.ModelForm):
+    chord_upload = forms.FileField(
+        required=False,
+        help_text="Upload the PDF for this key. Leave blank to keep the current file.",
+    )
+
+    class Meta:
+        model = SongChord
+        exclude = ('song', 'chord_pdf')
+
+    def clean(self):
+        cleaned_data = super().clean()
+        upload = cleaned_data.get('chord_upload')
+        if self.has_changed() and not self.instance.pk and not upload:
+            self.add_error('chord_upload', 'Upload a PDF for this key.')
+        if upload:
+            signature = upload.read(5)
+            upload.seek(0)
+            if not upload.name.lower().endswith('.pdf') or signature != b'%PDF-':
+                self.add_error('chord_upload', 'Upload a valid PDF file.')
+        return cleaned_data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        upload = self.cleaned_data.get('chord_upload')
+        if upload:
+            instance.chord_pdf = upload.read()
+            instance.filename = upload.name
+        if commit:
+            instance.save()
+        return instance
+
+
+class SongChordInline(admin.TabularInline):
+    model = SongChord
+    form = SongChordInlineForm
+    extra = 1
+    fields = ('key', 'chord_upload', 'filename')
+    readonly_fields = ('filename',)
+
+
 class SongAdmin(admin.ModelAdmin):
     form = SongAdminForm
+    inlines = [SongChordInline]
     list_display = ['title', 'original_key', 'album', 'created_at', 'updated_at']
     search_fields = ['title', 'original_key', 'album__title']
     fieldsets = (
         (None, {
-            'fields': ('title', 'original_link', 'original_key', 'album', 'verse', 'structure', 'chords_file', 'powerpoint_file')
+            'fields': ('title', 'original_link', 'original_key', 'album', 'verse', 'structure', 'powerpoint_file')
         }),
         ('Dates', {
             'fields': ('created_at', 'updated_at'),

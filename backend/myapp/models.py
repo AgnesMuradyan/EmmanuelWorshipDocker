@@ -27,13 +27,37 @@ class Song(models.Model):
     album = models.ForeignKey(Album, related_name='songs', on_delete=models.CASCADE)
     verse = models.TextField(blank=True, null=True)
     structure = models.TextField(blank=True, null=True)
-    chords = models.BinaryField(null=True, blank=True)
     powerpoint = models.BinaryField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return self.title
+
+
+class SongChord(models.Model):
+    KEY_CHOICES = (
+        ("DEFAULT", "DEFAULT"),
+        ("C", "C"), ("C#", "C#"), ("Db", "Db"), ("D", "D"),
+        ("D#", "D#"), ("Eb", "Eb"), ("E", "E"), ("F", "F"),
+        ("F#", "F#"), ("Gb", "Gb"), ("G", "G"), ("G#", "G#"),
+        ("Ab", "Ab"), ("A", "A"), ("A#", "A#"), ("Bb", "Bb"),
+        ("B", "B"),
+    )
+
+    song = models.ForeignKey(Song, related_name="chord_files", on_delete=models.CASCADE)
+    key = models.CharField(max_length=8, choices=KEY_CHOICES, default="DEFAULT")
+    filename = models.CharField(max_length=255, blank=True)
+    chord_pdf = models.BinaryField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["key"]
+        constraints = [
+            models.UniqueConstraint(fields=["song", "key"], name="uniq_song_chord_key"),
+        ]
+
+    def __str__(self):
+        return f"{self.song.title} — {self.key}"
 
 
 class Member(models.Model):

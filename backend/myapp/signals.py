@@ -4,11 +4,11 @@ from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
 from .middleware import get_current_user
-from .models import Album, Instrument, Musician, MusicianInstrument, Plan, PlanLeadSinger, PlanSong, Singer, Song
+from .models import Album, Instrument, Musician, MusicianInstrument, Plan, PlanLeadSinger, PlanSong, Singer, Song, SongChord
 from .telegram import send_telegram_message
 
 
-TRACKED_MODELS = (Album, Song, Instrument, Musician, MusicianInstrument, Singer, Plan, PlanSong, PlanLeadSinger)
+TRACKED_MODELS = (Album, Song, SongChord, Instrument, Musician, MusicianInstrument, Singer, Plan, PlanSong, PlanLeadSinger)
 
 
 def _user_label():
