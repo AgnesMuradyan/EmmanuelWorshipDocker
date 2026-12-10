@@ -3,17 +3,20 @@ from unicodedata import normalize
 
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from django.views.decorators.http import require_GET
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
+from django.db.models import Prefetch
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
-from .models import Album, Instrument, Musician, MusicianInstrument, Plan, PlanSong, Singer, Song
+from .models import Album, Instrument, Musician, MusicianInstrument, Plan, PlanLeadSinger, PlanSong, Singer, Song
 from .serializers import (
     AlbumSerializer,
     InstrumentSerializer,
@@ -26,23 +29,29 @@ from .serializers import (
 )
 
 
+CATALOG_CACHE_SECONDS = 300
+
+
 def index(request):
     return render(request, 'index.html')
 
 
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="list")
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="retrieve")
 class AlbumViewSet(viewsets.ModelViewSet):
     queryset = Album.objects.all()
     serializer_class = AlbumSerializer
 
 
 class SongViewSet(viewsets.ModelViewSet):
-    queryset = Song.objects.all().order_by("title")
+    queryset = Song.objects.select_related("album").order_by("title")
     serializer_class = SongSerializer
     filter_backends = [SearchFilter, OrderingFilter]
     search_fields = ["title", "album__title"]
     ordering_fields = ["title", "created_at", "id"]
 
     @action(detail=False, methods=["get"], url_path="choices")
+    @method_decorator(cache_page(CATALOG_CACHE_SECONDS))
     def choices(self, request):
         qs = self.filter_queryset(self.get_queryset()) \
                  .order_by("title") \
@@ -89,9 +98,26 @@ class PlanViewSet(viewsets.ModelViewSet):
         if dt_csv:
             wanted = [v.strip().upper() for v in dt_csv.split(",") if v.strip()]
             qs = qs.filter(day_type__in=wanted)
+
+        if self.action in {"list", "retrieve"}:
+            qs = qs.prefetch_related(
+                Prefetch(
+                    "planleadsinger_set",
+                    queryset=PlanLeadSinger.objects.select_related("singer").order_by("order"),
+                ),
+                "lead_singers",
+                "singers",
+                "choir",
+                "musicians__instruments",
+                Prefetch(
+                    "plansong_set",
+                    queryset=PlanSong.objects.select_related("song", "plan").order_by("order"),
+                ),
+            )
         return qs
 
     @action(detail=False, methods=["get"], url_path="choices")
+    @method_decorator(cache_page(CATALOG_CACHE_SECONDS))
     def choices(self, request):
         qs = self.filter_queryset(self.get_queryset()) \
             .order_by("-date", "-id") \
@@ -104,42 +130,48 @@ class PlanViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='view-songs', url_name='view_songs')
     def view_songs(self, request, pk=None):
         plan = self.get_object()
-        if not plan.songs.exists():
+        titles = list(
+            plan.plansong_set.select_related("song").values_list("song__title", flat=True)
+        )
+        if not titles:
             return Response({'status': 'no songs available'}, status=status.HTTP_404_NOT_FOUND)
-        songs = plan.songs.all()
-        return Response({'songs': [song.song_title for song in songs]})
+        return Response({'songs': titles})
 
     @action(detail=True, methods=['get'], url_path='view-musicians', url_name='view_musicians')
     def view_musicians(self, request, pk=None):
         plan = self.get_object()
-        if not plan.musicians.exists():
+        names = list(plan.musicians.values_list('first_name', 'last_name'))
+        if not names:
             return Response({'status': 'no musicians available'}, status=status.HTTP_404_NOT_FOUND)
-        musicians = plan.musicians.all()
-        return Response({'musicians': [f'{musician.first_name} {musician.last_name}' for musician in musicians]})
+        return Response({'musicians': [f'{first} {last}' for first, last in names]})
 
     @action(detail=True, methods=['get'], url_path='view-singers', url_name='view_singers')
     def view_singers(self, request, pk=None):
         plan = self.get_object()
-        if not plan.singers.exists():
+        names = list(plan.singers.values_list('first_name', 'last_name'))
+        if not names:
             return Response({'status': 'no singers available'}, status=status.HTTP_404_NOT_FOUND)
-        singers = plan.singers.all()
-        return Response({'singers': [f'{singer.first_name} {singer.last_name}' for singer in singers]})
+        return Response({'singers': [f'{first} {last}' for first, last in names]})
 
     @action(detail=True, methods=['get'], url_path='view-choir', url_name='view_choir')
     def view_choir(self, request, pk=None):
         plan = self.get_object()
-        if not plan.choir.exists():
+        names = list(plan.choir.values_list('first_name', 'last_name'))
+        if not names:
             return Response({'status': 'no choir available'}, status=status.HTTP_404_NOT_FOUND)
-        choir = plan.choir.all()
-        return Response({'choir': [f'{singer.first_name} {singer.last_name}' for singer in choir]})
+        return Response({'choir': [f'{first} {last}' for first, last in names]})
 
     @action(detail=True, methods=['get'], url_path='view-lead-singers', url_name='view_lead_singers')
     def view_lead_singers(self, request, pk=None):
         plan = self.get_object()
-        if not plan.lead_singers.exists():
+        names = list(
+            plan.planleadsinger_set.select_related('singer')
+            .order_by('order')
+            .values_list('singer__first_name', 'singer__last_name')
+        )
+        if not names:
             return Response({'status': 'no lead singers available'}, status=status.HTTP_404_NOT_FOUND)
-        lead_singers = plan.lead_singers.all()
-        return Response({'lead_singers': [f'{singer.first_name} {singer.last_name}' for singer in lead_singers]})
+        return Response({'lead_singers': [f'{first} {last}' for first, last in names]})
 
     @action(detail=True, methods=['get'], url_path='download-concatenated-powerpoint',
             url_name='download_concatenated_powerpoint')
@@ -159,7 +191,7 @@ class PlanViewSet(viewsets.ModelViewSet):
     def download_summary_docx(self, request, pk=None):
         plan = (
             self.get_queryset()
-            .prefetch_related('lead_singers', 'singers', 'choir', 'songs')
+            .prefetch_related('singers', 'choir')
             .get(pk=pk)
         )
 
@@ -240,13 +272,11 @@ class PlanViewSet(viewsets.ModelViewSet):
 
         add_bold_line("Երգեր՝")
 
-        try:
-            songs_qs = plan.songs.all().order_by('plansong__order', 'id')
-        except Exception:
-            songs_qs = plan.songs.all()
+        songs_qs = plan.plansong_set.select_related('song').order_by('order')
 
         titles = []
-        for s in songs_qs:
+        for plan_song in songs_qs:
+            s = plan_song.song
             title = getattr(s, 'song_title', None) or getattr(s, 'title', None) or str(s)
             titles.append(title)
 
@@ -277,28 +307,36 @@ class PlanViewSet(viewsets.ModelViewSet):
 
 
 
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="list")
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="retrieve")
 class InstrumentViewSet(viewsets.ModelViewSet):
     queryset = Instrument.objects.all()
     serializer_class = InstrumentSerializer
 
 
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="list")
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="retrieve")
 class MusicianViewSet(viewsets.ModelViewSet):
-    queryset = Musician.objects.all()
+    queryset = Musician.objects.prefetch_related('instruments')
     serializer_class = MusicianSerializer
 
 
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="list")
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="retrieve")
 class MusicianInstrumentViewSet(viewsets.ModelViewSet):
-    queryset = MusicianInstrument.objects.all()
+    queryset = MusicianInstrument.objects.select_related('musician', 'instrument')
     serializer_class = MusicianInstrumentSerializer
 
 
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="list")
+@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="retrieve")
 class SingerViewSet(viewsets.ModelViewSet):
     queryset = Singer.objects.all()
     serializer_class = SingerSerializer
 
 
 class PlanSongViewSet(viewsets.ModelViewSet):
-    queryset = PlanSong.objects.all()
+    queryset = PlanSong.objects.select_related('plan', 'song')
     serializer_class = PlanSongSerializer
 
 

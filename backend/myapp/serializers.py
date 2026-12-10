@@ -1,6 +1,8 @@
 import logging
 
 from django import forms
+from django.db import router
+from django.db.models.signals import post_save
 from rest_framework import serializers
 
 from .models import (
@@ -148,7 +150,6 @@ class PlanSerializer(serializers.ModelSerializer):
         data['singers'] = SingerSerializer(instance.singers.all(), many=True).data
         data['choir'] = SingerSerializer(instance.choir.all(), many=True).data
         data['musicians'] = MusicianSerializer(instance.musicians.all(), many=True).data
-        data['songs'] = PlanSongSerializer(instance.plansong_set.all(), many=True).data
         data.pop('plansong_set', None)
         return data
 
@@ -160,19 +161,48 @@ class PlanSerializer(serializers.ModelSerializer):
 
     def _replace_lead_singers(self, plan, lead_singers):
         plan.planleadsinger_set.all().delete()
-        for order, singer in enumerate(lead_singers, start=1):
-            PlanLeadSinger.objects.create(plan=plan, singer=singer, order=order)
+        created = PlanLeadSinger.objects.bulk_create([
+            PlanLeadSinger(plan=plan, singer=singer, order=order)
+            for order, singer in enumerate(lead_singers, start=1)
+        ])
+        for instance in created:
+            post_save.send(
+                sender=PlanLeadSinger,
+                instance=instance,
+                created=True,
+                raw=False,
+                using=router.db_for_write(PlanLeadSinger),
+                update_fields=None,
+            )
 
     def _replace_plan_songs(self, plan, songs_data):
-        plan.plansong_set.all().delete()
+        rows = []
         for order, song_data in enumerate(songs_data, start=1):
             song_id = self._song_id_from_plan_song(song_data)
             if song_id:
-                PlanSong.objects.create(
-                    plan=plan,
-                    song_id=song_id,
-                    order=song_data.get('order') or order,
-                )
+                rows.append((song_id, song_data.get('order') or order))
+
+        songs_by_id = Song.objects.in_bulk({song_id for song_id, _ in rows})
+        missing_ids = sorted({song_id for song_id, _ in rows} - songs_by_id.keys())
+        if missing_ids:
+            raise serializers.ValidationError({
+                'songs': f'Unknown song IDs: {", ".join(map(str, missing_ids))}'
+            })
+
+        plan.plansong_set.all().delete()
+        created = PlanSong.objects.bulk_create([
+            PlanSong(plan=plan, song=songs_by_id[song_id], order=song_order)
+            for song_id, song_order in rows
+        ])
+        for instance in created:
+            post_save.send(
+                sender=PlanSong,
+                instance=instance,
+                created=True,
+                raw=False,
+                using=router.db_for_write(PlanSong),
+                update_fields=None,
+            )
 
     def create(self, validated_data):
         songs_data = validated_data.pop('plansong_set', [])

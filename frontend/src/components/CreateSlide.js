@@ -133,7 +133,6 @@ export default function CreateSlide() {
           <div className="card error-card" role="alert" style={{ marginTop: 16 }}>
             <div className="err-icon" aria-hidden>⚠️</div>
             <div>
-              <h3>Օհ… խնդիր առաջացավ</h3>
               <p>{errMsg}</p>
             </div>
           </div>

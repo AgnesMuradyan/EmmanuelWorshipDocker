@@ -125,7 +125,6 @@ ${song.structure ? `\n\nStructure:\n${song.structure}` : ''}
           <div className="card error-card" role="alert">
             <div className="err-icon" aria-hidden>⚠️</div>
             <div>
-              <h3>Օհ… խնդիր առաջացավ</h3>
               <p>{errMsg}</p>
             </div>
             <button className="btn" onClick={() => window.location.reload()}>Թարմացնել</button>

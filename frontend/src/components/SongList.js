@@ -40,7 +40,7 @@ const SongList = () => {
       console.error('There was an error fetching the songs!', err);
       setSongs([]);
       setCount(0);
-      setErrMsg('Չհաջողվեց բեռնել երգերի ցուցակը։ Խնդրում ենք փորձել λίγο հետո։');
+      setErrMsg('Չհաջողվեց բեռնել երգերի ցուցակը։ Խնդրում ենք փորձել մի քիչ ուշ');
     } finally {
       setLoading(false);
     }
@@ -142,10 +142,9 @@ const SongList = () => {
           <div className="card error-card" role="alert">
             <div className="err-icon" aria-hidden>⚠️</div>
             <div>
-              <h3>Օհ… խնդիր առաջացավ</h3>
               <p>{errMsg}</p>
             </div>
-            <button className="btn" onClick={() => fetchPage(currentPage, searchTerm)}>Կրկնեցնել</button>
+            <button className="btn" onClick={() => fetchPage(currentPage, searchTerm)}>Կրկնել</button>
           </div>
         )}
 

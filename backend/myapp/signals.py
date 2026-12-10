@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.core.cache import cache
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
@@ -48,6 +49,7 @@ def notify_model_saved(sender, instance, created, update_fields=None, **kwargs):
     if sender is Plan and update_fields and set(update_fields) == {"concatenated_powerpoint"}:
         return
 
+    cache.clear()
     _notify("Added" if created else "Changed", instance)
 
 
@@ -56,6 +58,7 @@ def notify_model_deleted(sender, instance, **kwargs):
     if sender not in TRACKED_MODELS:
         return
 
+    cache.clear()
     _notify("Deleted", instance)
 
 
@@ -87,6 +90,12 @@ def notify_plan_m2m_changed(sender, instance, action, pk_set, **kwargs):
         ]
     )
     transaction.on_commit(lambda: send_telegram_message(message))
+
+
+@receiver(m2m_changed, sender=Musician.instruments.through)
+def invalidate_musician_catalog_cache(sender, action, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        cache.clear()
 
 
 @receiver(m2m_changed, sender=Plan.songs.through)

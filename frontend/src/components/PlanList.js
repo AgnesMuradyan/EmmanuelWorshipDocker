@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './PlanList.css';
 import logo from './logo.png';
@@ -31,7 +31,13 @@ const dayTypeLabel = (code) => {
 };
 
 const PlanList = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [plans, setPlans] = useState([]);
+  const [optimisticPlans, setOptimisticPlans] = useState(() =>
+    location.state?.optimisticPlan ? [location.state.optimisticPlan] : []
+  );
+  const [optimisticError, setOptimisticError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedDayType, setSelectedDayType] = useState('ALL');
@@ -49,6 +55,12 @@ const PlanList = () => {
     filtersRef.current = { searchTerm, selectedDayType };
   }, [searchTerm, selectedDayType]);
 
+  useEffect(() => {
+    if (location.state?.optimisticPlan) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
+
   const fetchPage = useCallback(async (page, filters = filtersRef.current) => {
     try {
       setLoading(true);
@@ -63,7 +75,7 @@ const PlanList = () => {
       setCurrentPage(page);
     } catch (error) {
       console.error('There was an error fetching the plans!', error);
-      setErrMsg('Չհաջողվեց բեռնել ծրագրերը։ Խնդրում ենք փորձել մի քիչ հետո։');
+      setErrMsg('Չհաջողվեց բեռնել ծրագրերը։ Խնդրում ենք փորձել մի քիչ ուշ։');
       setPlans([]);
       setCount(0);
     } finally {
@@ -84,11 +96,42 @@ const PlanList = () => {
     fetchPage(1, filtersRef.current);
   }, [fetchPage, selectedDayType]);
 
+  useEffect(() => {
+    const settleOptimisticPlan = (event, failed) => {
+      const optimisticId = event.detail?.id;
+      setOptimisticPlans((current) => current.filter((plan) => plan.id !== optimisticId));
+
+      if (failed) {
+        setOptimisticError('Ծրագիրը չպահպանվեց։ Խնդրում ենք փորձել կրկին։');
+        return;
+      }
+
+      setOptimisticError('');
+      fetchPage(1, filtersRef.current);
+    };
+    const onSuccess = (event) => settleOptimisticPlan(event, false);
+    const onFailure = (event) => settleOptimisticPlan(event, true);
+    window.addEventListener('plan-create-success', onSuccess);
+    window.addEventListener('plan-create-failure', onFailure);
+    return () => {
+      window.removeEventListener('plan-create-success', onSuccess);
+      window.removeEventListener('plan-create-failure', onFailure);
+    };
+  }, [fetchPage]);
+
   const handlePageChange = (pageNumber) => {
     if (pageNumber !== currentPage) fetchPage(pageNumber, filtersRef.current);
   };
 
   const toggleMenu = () => setMenuOpen(!menuOpen);
+  const visibleOptimisticPlans = optimisticPlans.filter((plan) => {
+    const dateMatches = !searchTerm || plan.date === searchTerm;
+    const typeMatches = selectedDayType === 'ALL' || plan.day_type === selectedDayType;
+    return dateMatches && typeMatches;
+  });
+  const displayedPlans = [...plans, ...visibleOptimisticPlans].sort((a, b) =>
+    b.date.localeCompare(a.date)
+  );
 
   return (
     <div className="page-bg">
@@ -182,15 +225,18 @@ const PlanList = () => {
           <div className="card error-card" role="alert">
             <div className="err-icon" aria-hidden>⚠️</div>
             <div>
-              <h3>Օհ… խնդիր առաջացավ</h3>
               <p>{errMsg}</p>
             </div>
-            <button className="btn" onClick={() => fetchPage(currentPage)}>Կրկնեցնել</button>
+            <button className="btn" onClick={() => fetchPage(currentPage)}>Կրկնել</button>
           </div>
         )}
 
+        {optimisticError && (
+          <div className="card error-card" role="alert">{optimisticError}</div>
+        )}
 
-        {loading && !errMsg && (
+
+        {loading && !errMsg && visibleOptimisticPlans.length === 0 && (
           <ul className="plan-list">
             {Array.from({ length: 5 }).map((_, i) => (
               <li key={i} className="plan-item">
@@ -204,9 +250,10 @@ const PlanList = () => {
         )}
 
 
-        {!loading && !errMsg && (
+        {(!loading || visibleOptimisticPlans.length > 0) &&
+          (!errMsg || visibleOptimisticPlans.length > 0) && (
           <>
-            {plans.length === 0 ? (
+            {displayedPlans.length === 0 ? (
               <div className="empty">
                 <div className="empty-illustration" aria-hidden>📅</div>
                 <h3>Առայժմ արդյունքներ չկան</h3>
@@ -214,7 +261,7 @@ const PlanList = () => {
               </div>
             ) : (
               <ul className="plan-list">
-                {plans.map((plan) => {
+                {displayedPlans.map((plan) => {
                   const d = new Date(plan.date);
                   const dayNum = d.getDate();
                   const monthShort = monthNames[d.getMonth()].slice(0, 3);
@@ -222,6 +269,23 @@ const PlanList = () => {
                   const type = (plan.day_type || '').toLowerCase();
                   return (
                     <li key={plan.id} className="plan-item">
+                      {String(plan.id).startsWith('pending-') ? (
+                        <div className="plan-card plan-card-pending" aria-live="polite">
+                          <div className="date-badge">
+                            <span className="day">{dayNum}</span>
+                            <span className="mon">{monthShort}</span>
+                          </div>
+                          <div className="plan-main">
+                            <div className="plan-title">{long}</div>
+                            <div className="meta-row">
+                              <span className={`meta-chip type-${type || 'all'}`}>
+                                {dayTypeLabel(plan.day_type || 'ALL')}
+                              </span>
+                              <span className="meta-link">Պահպանվում է…</span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
                       <Link to={`/plans/${plan.id}`} className="plan-card">
                         <div className="date-badge">
                           <span className="day">{dayNum}</span>
@@ -237,6 +301,7 @@ const PlanList = () => {
                           </div>
                         </div>
                       </Link>
+                      )}
                     </li>
                   );
                 })}
