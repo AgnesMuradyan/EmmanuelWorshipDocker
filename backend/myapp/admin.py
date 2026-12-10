@@ -40,6 +40,9 @@ class SongAdmin(admin.ModelAdmin):
     )
     readonly_fields = ('created_at', 'updated_at')
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('album')
+
 
 class PlanSongForm(forms.ModelForm):
     class Meta:
@@ -103,5 +106,10 @@ admin.site.register(Song, SongAdmin)
 admin.site.register(Album)
 admin.site.register(Instrument)
 admin.site.register(Musician)
-admin.site.register(MusicianInstrument)
+@admin.register(MusicianInstrument)
+class MusicianInstrumentAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('musician', 'instrument')
+
+
 admin.site.register(Singer)

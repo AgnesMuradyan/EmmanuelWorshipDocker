@@ -50,10 +50,12 @@ const CreatePlan = () => {
     setSongs(newSongs);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    const optimisticId = `pending-${Date.now()}`;
     const planData = {
       date,
+      day_type: 'OT',
       lead_singers: leadSingers,
       singers: singers,
       choir: choir,
@@ -61,13 +63,17 @@ const CreatePlan = () => {
       plansong_set: songs,
     };
 
-    console.log('Plan data to be sent:', planData);
+    navigate('/plans', {
+      state: { optimisticPlan: { id: optimisticId, date, day_type: 'OT' } },
+    });
 
-    axios.post(`${API_BASE_URL}/api/plans/`, planData)
-      .then(() => {
-        navigate('/plans');
-      })
-      .catch((error) => console.error('There was an error creating the plan!', error));
+    try {
+      await axios.post(`${API_BASE_URL}/api/plans/`, planData);
+      window.dispatchEvent(new CustomEvent('plan-create-success', { detail: { id: optimisticId } }));
+    } catch (error) {
+      console.error('There was an error creating the plan!', error);
+      window.dispatchEvent(new CustomEvent('plan-create-failure', { detail: { id: optimisticId } }));
+    }
   };
 
   const toggleMenu = () => {

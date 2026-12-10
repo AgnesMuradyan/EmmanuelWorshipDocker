@@ -8,35 +8,34 @@ body {
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
 :root {
-  --ew-bg: #fcfaff;
-  --ew-ink: #2f2540;
-  --ew-muted: #7c718f;
-  --ew-card: #fffefe;
-  --ew-teal: #9b8cf2;
-  --ew-teal-dark: #6d5a8d;
-  --ew-coral: #b4a4f5;
-  --ew-gold: #b9a7f7;
-  --ew-mint: #f6f1ff;
-  --ew-rose: #faf7ff;
-  --ew-sky: #f1edff;
-  --ew-line: rgba(23, 32, 51, 0.12);
-  --ew-shadow-soft: 0 14px 40px rgba(47, 37, 64, 0.07);
-  --ew-shadow-lift: 0 20px 54px rgba(47, 37, 64, 0.11);
+  color-scheme: light;
+  --ew-bg: #F7F5EF;
+  --ew-ink: #293128;
+  --ew-muted: #697263;
+  --ew-card: #fffefa;
+  --ew-teal: #9CAF88;
+  --ew-teal-dark: #536349;
+  --ew-coral: #E8412C;
+  --ew-gold: #E8412C;
+  --ew-mint: #edf1e8;
+  --ew-rose: #f8eeea;
+  --ew-sky: #f1f3ed;
+  --ew-line: rgba(41, 49, 40, 0.12);
+  --ew-shadow-soft: 0 14px 40px rgba(54, 64, 48, 0.08);
+  --ew-shadow-lift: 0 20px 54px rgba(54, 64, 48, 0.14);
 }
 
 html {
-  background:
-    radial-gradient(circle at 14% 8%, rgba(192, 38, 211, 0.18), transparent 28%),
-    radial-gradient(circle at 86% 16%, rgba(155, 140, 242, 0.18), transparent 30%),
-    linear-gradient(180deg, #fdfaff 0%, var(--ew-bg) 48%, #faf7ff 100%);
+  min-height: 100%;
+  background: var(--ew-bg);
 }
 
 body {
-  background: transparent;
+  min-height: 100vh;
   color: var(--ew-ink);
+  background: var(--ew-bg);
 }

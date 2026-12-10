@@ -160,6 +160,15 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Catalog API responses use Django's default local-memory cache briefly.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'emmanuel-worship-api',
+        'TIMEOUT': 300,
+    }
+}
+
 CSRT_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS_DEPLOY')
 
 REST_FRAMEWORK = {

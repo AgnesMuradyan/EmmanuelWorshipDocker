@@ -126,7 +126,7 @@ class Plan(models.Model):
         prs.slide_width = Inches(23.00)
         prs.slide_height = Inches(12.00)
 
-        plan_songs = self.plansong_set.all().order_by('order')
+        plan_songs = self.plansong_set.select_related('song').order_by('order')
 
         if not plan_songs:
             print("No PlanSongs found.")
