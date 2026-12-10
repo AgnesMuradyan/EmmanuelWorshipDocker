@@ -130,6 +130,24 @@
   display: inline-flex;
   margin: 0;
 }
+.chord-key-picker{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.chord-key-picker label{
+  color:var(--ew-teal-dark, #536349);
+  font-weight:700;
+}
+.chord-key-picker select{
+  min-width:100px;
+  min-height:44px;
+  padding:8px 12px;
+  color:var(--ew-ink, #293128);
+  border:1px solid rgba(83, 99, 73, .25);
+  border-radius:10px;
+  background:var(--ew-card, #fffefa);
+}
 
 .actions-card{
   display:flex;

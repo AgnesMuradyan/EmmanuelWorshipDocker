@@ -1,6 +1,5 @@
 import logging
 
-from django import forms
 from django.db import router
 from django.db.models.signals import post_save
 from rest_framework import serializers
@@ -16,6 +15,7 @@ from .models import (
     PlanSong,
     Singer,
     Song,
+    SongChord,
 )
 
 logger = logging.getLogger(__name__)
@@ -33,20 +33,16 @@ class SongChoiceSerializer(serializers.ModelSerializer):
 
 class SongSerializer(serializers.ModelSerializer):
     album = AlbumSerializer(read_only=True)
-    chords_file = forms.FileField(required=False)
 
     class Meta:
         model = Song
         fields = '__all__'
 
-    def save(self, commit=True):
-        instance = super(SongSerializer, self).save(commit=False)
-        file = self.cleaned_data.get('chords_file', None)
-        if file:
-            instance.chords = file.read()
-        if commit:
-            instance.save()
-        return instance
+
+class SongChordSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SongChord
+        fields = ['id', 'key', 'filename']
 
 
 class InstrumentSerializer(serializers.ModelSerializer):

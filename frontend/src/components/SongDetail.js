@@ -8,11 +8,17 @@ import { API_BASE_URL } from '../config/api';
 const SongDetail = () => {
   const { id } = useParams();
   const [song, setSong] = useState(null);
+  const [chordFiles, setChordFiles] = useState([]);
+  const [selectedChordKey, setSelectedChordKey] = useState('');
   const [loading, setLoading] = useState(true);
   const [errMsg, setErrMsg] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const chordsUrl = useMemo(() => `${API_BASE_URL}/api/songs/${id}/view-chords/`, [id]);
+  const chordFilesUrl = useMemo(() => `${API_BASE_URL}/api/songs/${id}/chords/`, [id]);
+  const chordsUrl = useMemo(
+    () => `${API_BASE_URL}/api/songs/${id}/view-chords/?key=${encodeURIComponent(selectedChordKey)}`,
+    [id, selectedChordKey]
+  );
   const pptUrl = useMemo(() => `${API_BASE_URL}/api/songs/${id}/view-powerpoint/`, [id]);
   const detailUrl = useMemo(() => `${API_BASE_URL}/api/songs/${id}/`, [id]);
 
@@ -27,6 +33,25 @@ const SongDetail = () => {
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [detailUrl]);
+
+  useEffect(() => {
+    let mounted = true;
+    setChordFiles([]);
+    setSelectedChordKey('');
+    axios.get(chordFilesUrl)
+      .then(({ data }) => {
+        if (!mounted) return;
+        const sorted = [...data].sort((a, b) => {
+          if (a.key === 'DEFAULT') return -1;
+          if (b.key === 'DEFAULT') return 1;
+          return a.key.localeCompare(b.key);
+        });
+        setChordFiles(sorted);
+        setSelectedChordKey(sorted.find((file) => file.key === 'DEFAULT')?.key || sorted[0]?.key || '');
+      })
+      .catch(() => { if (mounted) setChordFiles([]); });
+    return () => { mounted = false; };
+  }, [chordFilesUrl]);
 
   const toggleMenu = () => setMenuOpen(v => !v);
 
@@ -47,7 +72,11 @@ const SongDetail = () => {
   };
 
   const downloadChords = () =>
-    downloadFile(chordsUrl, `${song?.title || 'song'}_chords.pdf`, 'application/pdf');
+    downloadFile(
+      chordsUrl,
+      `${song?.title || 'song'}_${selectedChordKey || 'DEFAULT'}_chords.pdf`,
+      'application/pdf'
+    );
 
   const downloadPowerpoint = () =>
     downloadFile(
@@ -83,7 +112,7 @@ ${song.structure ? `\n\nStructure:\n${song.structure}` : ''}
     }
   };
 
-  const hasChords = !!song?.chords;
+  const hasChords = chordFiles.some((file) => file.key === selectedChordKey);
   const albumTitle = song?.album?.title || song?.album_title;
 
   return (
@@ -176,6 +205,19 @@ ${song.structure ? `\n\nStructure:\n${song.structure}` : ''}
               <h2 className="section-title section-title-big">Նոտաներ</h2>
 
               <div className="chords-actions">
+                <div className="chord-key-picker">
+                  <label htmlFor="chord-key">Տոնայնություն</label>
+                  <select
+                    id="chord-key"
+                    value={selectedChordKey}
+                    onChange={(event) => setSelectedChordKey(event.target.value)}
+                    disabled={!hasChords}
+                  >
+                    {chordFiles.map((file) => (
+                      <option key={file.id} value={file.key}>{file.key}</option>
+                    ))}
+                  </select>
+                </div>
                 <button
                   className="btn btn-secondary"
                   onClick={() => window.open(chordsUrl, '_blank', 'noopener,noreferrer')}

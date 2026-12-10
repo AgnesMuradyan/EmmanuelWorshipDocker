@@ -11,12 +11,13 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
 from django.db.models import Prefetch
+from django.utils.text import get_valid_filename
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
-from .models import Album, Instrument, Musician, MusicianInstrument, Plan, PlanLeadSinger, PlanSong, Singer, Song
+from .models import Album, Instrument, Musician, MusicianInstrument, Plan, PlanLeadSinger, PlanSong, Singer, Song, SongChord
 from .serializers import (
     AlbumSerializer,
     InstrumentSerializer,
@@ -26,6 +27,7 @@ from .serializers import (
     PlanSongSerializer,
     SingerSerializer,
     SongSerializer,
+    SongChordSerializer,
 )
 
 
@@ -65,11 +67,20 @@ class SongViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='view-chords', url_name='view_chords')
     def view_chords(self, request, pk=None):
         song = self.get_object()
-        if not song.chords:
+        key = request.query_params.get('key', 'DEFAULT').strip()
+        chord_file = song.chord_files.filter(key=key).first()
+        if not chord_file or not chord_file.chord_pdf:
             return Response({'status': 'no chords available'}, status=status.HTTP_404_NOT_FOUND)
-        response = HttpResponse(song.chords, content_type='application/pdf')
-        response['Content-Disposition'] = f'inline; filename="{song.title}_chords.pdf"'
+        filename = chord_file.filename or f'{song.title}_{key}_chords.pdf'
+        response = HttpResponse(chord_file.chord_pdf, content_type='application/pdf')
+        response['Content-Disposition'] = f'inline; filename="{get_valid_filename(filename)}"'
         return response
+
+    @action(detail=True, methods=['get'], url_path='chords')
+    def chord_files(self, request, pk=None):
+        song = self.get_object()
+        chord_files = song.chord_files.all()
+        return Response(SongChordSerializer(chord_files, many=True).data)
 
     @action(detail=True, methods=['get'], url_path='view-powerpoint', url_name='view_powerpoint')
     def view_powerpoint(self, request, pk=None):
