@@ -43,8 +43,6 @@ class AlbumViewSet(viewsets.ModelViewSet):
     serializer_class = AlbumSerializer
 
 
-@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="list")
-@method_decorator(cache_page(CATALOG_CACHE_SECONDS), name="retrieve")
 class SongViewSet(viewsets.ModelViewSet):
     queryset = Song.objects.select_related("album").order_by("title")
     serializer_class = SongSerializer
