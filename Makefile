@@ -54,8 +54,7 @@ service-up:
 	docker compose --project-directory . -f backend/docker-compose.yml up --build
 
 service-up-front:
-	cd frontend
-	npm start
+	cd frontend && npm start
 
 service-down:
 	docker compose --project-directory . -f backend/docker-compose.yml down
